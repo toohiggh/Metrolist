@@ -770,91 +770,12 @@ internal fun EyesFreePlayerContent(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp).height(116.dp),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                AnimatedVisibility(
+                EyesFreeBottomControls(
                     visible = controlsVisible,
-                    enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 },
-                    exit = fadeOut(tween(420)) + slideOutVertically(tween(420)) { it / 3 },
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = Color.White.copy(alpha = 0.08f),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                GestureHintItem(
-                                    icon = MetrolistIcons.Rounded.PlayArrow,
-                                    title = stringResource(Res.string.eyes_free_hint_tap),
-                                    subtitle = stringResource(Res.string.eyes_free_hint_play_pause),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                GestureHintItem(
-                                    icon = MetrolistIcons.Rounded.SkipNext,
-                                    title = stringResource(Res.string.eyes_free_hint_swipe_skip),
-                                    subtitle = stringResource(Res.string.eyes_free_hint_skip),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                GestureHintItem(
-                                    icon = MetrolistIcons.AutoMirrored.Outlined.VolumeUp,
-                                    title = stringResource(Res.string.eyes_free_hint_swipe_volume),
-                                    subtitle = stringResource(Res.string.eyes_free_hint_volume),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                GestureHintItem(
-                                    icon = doubleTapIcon,
-                                    title = stringResource(Res.string.eyes_free_hint_double_tap),
-                                    subtitle = doubleTapLabel,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.eyes_free_hold_to_exit),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.56f),
-                            )
-                            Surface(
-                                shape = CircleShape,
-                                color = Color.White.copy(alpha = 0.12f),
-                                modifier =
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .clickable { showOptionsSheet = true },
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Outlined.Tune,
-                                        contentDescription = null,
-                                        tint = Color.White.copy(alpha = 0.85f),
-                                        modifier = Modifier.size(13.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(Res.string.eyes_free_options_button),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color.White.copy(alpha = 0.85f),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                    doubleTapIcon = doubleTapIcon,
+                    doubleTapLabel = doubleTapLabel,
+                    onOpenOptions = { showOptionsSheet = true },
+                )
             }
         }
 
@@ -1068,6 +989,100 @@ internal fun EyesFreePlayerContent(
                             selected = doubleTapAction == EyesFreeDoubleTapAction.SEEK_FORWARD,
                             onClick = { doubleTapAction = EyesFreeDoubleTapAction.SEEK_FORWARD },
                             label = { Text(stringResource(Res.string.eyes_free_hint_seek_forward)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EyesFreeBottomControls(
+    visible: Boolean,
+    doubleTapIcon: ImageVector,
+    doubleTapLabel: String,
+    onOpenOptions: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 },
+        exit = fadeOut(tween(420)) + slideOutVertically(tween(420)) { it / 3 },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White.copy(alpha = 0.08f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GestureHintItem(
+                        icon = MetrolistIcons.Rounded.PlayArrow,
+                        title = stringResource(Res.string.eyes_free_hint_tap),
+                        subtitle = stringResource(Res.string.eyes_free_hint_play_pause),
+                        modifier = Modifier.weight(1f),
+                    )
+                    GestureHintItem(
+                        icon = MetrolistIcons.Rounded.SkipNext,
+                        title = stringResource(Res.string.eyes_free_hint_swipe_skip),
+                        subtitle = stringResource(Res.string.eyes_free_hint_skip),
+                        modifier = Modifier.weight(1f),
+                    )
+                    GestureHintItem(
+                        icon = MetrolistIcons.AutoMirrored.Outlined.VolumeUp,
+                        title = stringResource(Res.string.eyes_free_hint_swipe_volume),
+                        subtitle = stringResource(Res.string.eyes_free_hint_volume),
+                        modifier = Modifier.weight(1f),
+                    )
+                    GestureHintItem(
+                        icon = doubleTapIcon,
+                        title = stringResource(Res.string.eyes_free_hint_double_tap),
+                        subtitle = doubleTapLabel,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.eyes_free_hold_to_exit),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.56f),
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.12f),
+                    modifier =
+                        Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenOptions),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.Tune,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.85f),
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.eyes_free_options_button),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.85f),
                         )
                     }
                 }
