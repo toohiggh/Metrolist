@@ -5874,7 +5874,7 @@
     <string name="eyes_free_dim_on">Night dim on</string>
     <string name="eyes_free_dim_off">Night dim off</string>
     <string name="eyes_free_seek_plus_10">Skipped +10s</string>
-    <string name="eyes_free_volume_percent">%1$d%%</string>
+    <string name="eyes_free_volume_percent">%1$d%</string>
     <string name="eyes_free_exit">Exit eyes-free mode</string>
     <string name="eyes_free_options_title">Eyes-free options</string>
     <string name="eyes_free_night_dim">Night dim</string>
