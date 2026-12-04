@@ -5852,13 +5852,14 @@
     <string name="linux_audio_legacy_fallback">Metrolist uses PipeWire for audio on Linux. PipeWire is unavailable, so playback is using the legacy audio output. PulseAudio users can keep listening or switch to PipeWire.</string>
     <string name="eyes_free_mode">Eyes-free mode</string>
     <string name="eyes_free_mode_desc">Control playback with full-screen taps and swipes</string>
-    <string name="eyes_free_hold_to_exit">Hold anywhere (3s) to exit · Tap here for brightness &amp; options</string>
+    <string name="eyes_free_hold_to_exit">Hold 3s to exit</string>
+    <string name="eyes_free_options_button">Options</string>
     <string name="eyes_free_exiting">Keep holding to exit…</string>
     <string name="eyes_free_hint_tap">Tap</string>
-    <string name="eyes_free_hint_play_pause">Play or pause</string>
-    <string name="eyes_free_hint_swipe_skip">Swipe ← →</string>
-    <string name="eyes_free_hint_skip">Next or prev</string>
-    <string name="eyes_free_hint_swipe_volume">Swipe ↑ ↓</string>
+    <string name="eyes_free_hint_play_pause">Play / Pause</string>
+    <string name="eyes_free_hint_swipe_skip">Swipe</string>
+    <string name="eyes_free_hint_skip">Next / Prev</string>
+    <string name="eyes_free_hint_swipe_volume">Slide</string>
     <string name="eyes_free_hint_volume">Volume</string>
     <string name="eyes_free_hint_double_tap">Double-tap</string>
     <string name="eyes_free_hint_like">Like song</string>
@@ -5880,5 +5881,7 @@
     <string name="eyes_free_night_dim_desc">Lower screen brightness for dark environments</string>
     <string name="eyes_free_brightness_level">Brightness</string>
     <string name="eyes_free_keep_screen_on">Keep screen on</string>
+    <string name="eyes_free_haptic_feedback">Haptic feedback</string>
+    <string name="eyes_free_haptic_feedback_desc">Vibrate on gestures, song changes, and volume steps</string>
     <string name="eyes_free_double_tap_action">Double-tap action</string>
 </resources>

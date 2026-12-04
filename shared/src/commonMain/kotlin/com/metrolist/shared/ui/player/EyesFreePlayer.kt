@@ -22,6 +22,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -105,6 +107,8 @@ import com.metrolist.shared.generated.resources.eyes_free_dim_on
 import com.metrolist.shared.generated.resources.eyes_free_double_tap_action
 import com.metrolist.shared.generated.resources.eyes_free_exit
 import com.metrolist.shared.generated.resources.eyes_free_exiting
+import com.metrolist.shared.generated.resources.eyes_free_haptic_feedback
+import com.metrolist.shared.generated.resources.eyes_free_haptic_feedback_desc
 import com.metrolist.shared.generated.resources.eyes_free_hint_dim
 import com.metrolist.shared.generated.resources.eyes_free_hint_double_tap
 import com.metrolist.shared.generated.resources.eyes_free_hint_like
@@ -121,6 +125,7 @@ import com.metrolist.shared.generated.resources.eyes_free_liked
 import com.metrolist.shared.generated.resources.eyes_free_next
 import com.metrolist.shared.generated.resources.eyes_free_night_dim
 import com.metrolist.shared.generated.resources.eyes_free_night_dim_desc
+import com.metrolist.shared.generated.resources.eyes_free_options_button
 import com.metrolist.shared.generated.resources.eyes_free_options_title
 import com.metrolist.shared.generated.resources.eyes_free_paused
 import com.metrolist.shared.generated.resources.eyes_free_playing
@@ -200,10 +205,23 @@ internal fun EyesFreePlayerContent(
     val coroutineScope = rememberCoroutineScope()
 
     var keepScreenOn by remember { mutableStateOf(true) }
+    var hapticsEnabled by remember { mutableStateOf(true) }
     var nightDimEnabled by remember { mutableStateOf(false) }
     var dimBrightness by remember { mutableFloatStateOf(0.14f) }
     var doubleTapAction by remember { mutableStateOf(EyesFreeDoubleTapAction.LIKE) }
     var showOptionsSheet by remember { mutableStateOf(false) }
+    var showInitialHints by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(3_200L)
+        showInitialHints = false
+    }
+
+    fun performHaptic(type: HapticFeedbackType) {
+        if (hapticsEnabled) {
+            haptics.performHapticFeedback(type)
+        }
+    }
 
     platform.KeepScreenOnEffect(enabled = keepScreenOn)
     platform.WindowBrightnessEffect(brightnessFraction = if (nightDimEnabled) dimBrightness else null)
@@ -236,6 +254,15 @@ internal fun EyesFreePlayerContent(
         }
     }
 
+    var previousSongId by remember { mutableStateOf(currentSong?.id) }
+    LaunchedEffect(currentSong?.id) {
+        val newId = currentSong?.id
+        if (newId != null && previousSongId != null && newId != previousSongId) {
+            performHaptic(HapticFeedbackType.TextHandleMove)
+        }
+        previousSongId = newId
+    }
+
     var actionHud by remember { mutableStateOf<EyesFreeActionHud?>(null) }
     var hudGeneration by remember { mutableIntStateOf(0) }
     LaunchedEffect(hudGeneration) {
@@ -258,7 +285,6 @@ internal fun EyesFreePlayerContent(
 
     var holdExitProgress by remember { mutableFloatStateOf(0f) }
     var isHoldingToExit by remember { mutableStateOf(false) }
-    var hasInteracted by remember { mutableStateOf(false) }
 
     val skipThresholdPx = with(density) { 72.dp.toPx() }
     val volumeFullSwipePx = with(density) { 260.dp.toPx() }
@@ -289,8 +315,7 @@ internal fun EyesFreePlayerContent(
         if (!latestCanControl) return
         val willPlay = !latestIsPlaying
         playerSession?.togglePlayPause()
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        hasInteracted = true
+        performHaptic(HapticFeedbackType.TextHandleMove)
         coroutineScope.launch {
             val label = getString(if (willPlay) Res.string.eyes_free_playing else Res.string.eyes_free_paused)
             showActionHud(
@@ -305,8 +330,7 @@ internal fun EyesFreePlayerContent(
         if (!latestCanControl) return
         val nextTitle = latestUiState.queueItems.getOrNull(latestUiState.currentQueueIndex + 1)?.title
         playerSession?.skipToNext()
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        hasInteracted = true
+        performHaptic(HapticFeedbackType.LongPress)
         coroutineScope.launch {
             val label =
                 if (!nextTitle.isNullOrBlank()) {
@@ -322,8 +346,7 @@ internal fun EyesFreePlayerContent(
         if (!latestCanControl) return
         val prevTitle = latestUiState.queueItems.getOrNull(latestUiState.currentQueueIndex - 1)?.title
         playerSession?.skipToPrevious()
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        hasInteracted = true
+        performHaptic(HapticFeedbackType.LongPress)
         coroutineScope.launch {
             val label =
                 if (!prevTitle.isNullOrBlank()) {
@@ -336,8 +359,7 @@ internal fun EyesFreePlayerContent(
     }
 
     fun triggerDoubleTapAction() {
-        hasInteracted = true
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        performHaptic(HapticFeedbackType.LongPress)
         when (latestDoubleTapAction) {
             EyesFreeDoubleTapAction.LIKE -> {
                 val willLike = !latestIsLiked
@@ -423,11 +445,7 @@ internal fun EyesFreePlayerContent(
         animationSpec = tween(durationMillis = 180),
         label = "EyesFreeCenterAlpha",
     )
-    val guideAlpha by animateFloatAsState(
-        targetValue = if (hasInteracted) 0.56f else 0.95f,
-        animationSpec = tween(durationMillis = 400),
-        label = "EyesFreeGuideAlpha",
-    )
+    val controlsVisible = !isPlaying || showInitialHints || showOptionsSheet
 
     val systemBarsPadding = WindowInsets.systemBars.asPaddingValues()
     val tintColor = MaterialTheme.colorScheme.primaryContainer
@@ -472,6 +490,7 @@ internal fun EyesFreePlayerContent(
                         var totalDx = 0f
                         var totalDy = 0f
                         var startVolume = platform.getMediaVolumeFraction() ?: volumeFraction
+                        var lastVolumeStep = (startVolume * 10f).roundToInt()
                         var holdTriggeredExit = false
                         var holdStartedVisual = false
 
@@ -489,7 +508,7 @@ internal fun EyesFreePlayerContent(
                                 holdTriggeredExit = true
                                 isHoldingToExit = false
                                 holdExitProgress = 0f
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                performHaptic(HapticFeedbackType.LongPress)
                                 latestOnExit()
                             }
 
@@ -550,9 +569,9 @@ internal fun EyesFreePlayerContent(
                                         DragAxis.HORIZONTAL
                                     } else {
                                         startVolume = platform.getMediaVolumeFraction() ?: volumeFraction
+                                        lastVolumeStep = (startVolume * 10f).roundToInt()
                                         isAdjustingVolume = true
                                         volumeHudVisible = true
-                                        hasInteracted = true
                                         DragAxis.VERTICAL
                                     }
                             }
@@ -561,6 +580,11 @@ internal fun EyesFreePlayerContent(
                                 change.consume()
                                 val target = (startVolume - (totalDy / volumeFullSwipePx)).coerceIn(0f, 1f)
                                 val applied = platform.setMediaVolumeFraction(target) ?: target
+                                val step = (applied * 10f).roundToInt()
+                                if (step != lastVolumeStep) {
+                                    lastVolumeStep = step
+                                    performHaptic(HapticFeedbackType.TextHandleMove)
+                                }
                                 volumeFraction = applied
                             } else if (dragAxis == DragAxis.HORIZONTAL) {
                                 change.consume()
@@ -728,7 +752,7 @@ internal fun EyesFreePlayerContent(
                 }
             }
 
-            // Bottom gesture guide + tappable brightness/options footer
+            // Bottom minimal gesture guide + options (fades out while playing)
             val doubleTapLabel =
                 when (doubleTapAction) {
                     EyesFreeDoubleTapAction.LIKE -> stringResource(Res.string.eyes_free_hint_like)
@@ -742,73 +766,93 @@ internal fun EyesFreePlayerContent(
                     EyesFreeDoubleTapAction.SEEK_FORWARD -> MetrolistIcons.Outlined.FastForward
                 }
 
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp).alpha(guideAlpha),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            Box(
+                modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp).height(116.dp),
+                contentAlignment = Alignment.BottomCenter,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
-                    modifier = Modifier.fillMaxWidth(),
+                AnimatedVisibility(
+                    visible = controlsVisible,
+                    enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 },
+                    exit = fadeOut(tween(420)) + slideOutVertically(tween(420)) { it / 3 },
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Top,
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        GestureHintItem(
-                            icon = MetrolistIcons.Rounded.PlayArrow,
-                            title = stringResource(Res.string.eyes_free_hint_tap),
-                            subtitle = stringResource(Res.string.eyes_free_hint_play_pause),
-                            modifier = Modifier.weight(1f),
-                        )
-                        GestureHintItem(
-                            icon = MetrolistIcons.Rounded.SkipNext,
-                            title = stringResource(Res.string.eyes_free_hint_swipe_skip),
-                            subtitle = stringResource(Res.string.eyes_free_hint_skip),
-                            modifier = Modifier.weight(1f),
-                        )
-                        GestureHintItem(
-                            icon = MetrolistIcons.AutoMirrored.Outlined.VolumeUp,
-                            title = stringResource(Res.string.eyes_free_hint_swipe_volume),
-                            subtitle = stringResource(Res.string.eyes_free_hint_volume),
-                            modifier = Modifier.weight(1f),
-                        )
-                        GestureHintItem(
-                            icon = doubleTapIcon,
-                            title = stringResource(Res.string.eyes_free_hint_double_tap),
-                            subtitle = doubleTapLabel,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color.White.copy(alpha = 0.08f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                GestureHintItem(
+                                    icon = MetrolistIcons.Rounded.PlayArrow,
+                                    title = stringResource(Res.string.eyes_free_hint_tap),
+                                    subtitle = stringResource(Res.string.eyes_free_hint_play_pause),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GestureHintItem(
+                                    icon = MetrolistIcons.Rounded.SkipNext,
+                                    title = stringResource(Res.string.eyes_free_hint_swipe_skip),
+                                    subtitle = stringResource(Res.string.eyes_free_hint_skip),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GestureHintItem(
+                                    icon = MetrolistIcons.AutoMirrored.Outlined.VolumeUp,
+                                    title = stringResource(Res.string.eyes_free_hint_swipe_volume),
+                                    subtitle = stringResource(Res.string.eyes_free_hint_volume),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                GestureHintItem(
+                                    icon = doubleTapIcon,
+                                    title = stringResource(Res.string.eyes_free_hint_double_tap),
+                                    subtitle = doubleTapLabel,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
 
-                Surface(
-                    shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.09f),
-                    modifier =
-                        Modifier
-                            .clip(CircleShape)
-                            .clickable { showOptionsSheet = true },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.Tune,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.72f),
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Text(
-                            text = stringResource(Res.string.eyes_free_hold_to_exit),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.72f),
-                            textAlign = TextAlign.Center,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.eyes_free_hold_to_exit),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.56f),
+                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White.copy(alpha = 0.12f),
+                                modifier =
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .clickable { showOptionsSheet = true },
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Outlined.Tune,
+                                        contentDescription = null,
+                                        tint = Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(13.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(Res.string.eyes_free_options_button),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.85f),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -976,6 +1020,28 @@ internal fun EyesFreePlayerContent(
                     Switch(
                         checked = keepScreenOn,
                         onCheckedChange = { keepScreenOn = it },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(Res.string.eyes_free_haptic_feedback),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = stringResource(Res.string.eyes_free_haptic_feedback_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = hapticsEnabled,
+                        onCheckedChange = { hapticsEnabled = it },
                     )
                 }
 
@@ -1183,41 +1249,30 @@ private fun GestureHintItem(
     Column(
         modifier = modifier.padding(horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.sp,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                fontSize = 10.sp,
-                color = Color.White.copy(alpha = 0.72f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.9f),
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            color = Color.White.copy(alpha = 0.65f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
