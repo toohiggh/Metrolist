@@ -43,7 +43,6 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toPolygonShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -111,6 +110,7 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.sliders.WavyProgress
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
+import com.metrolist.shared.ui.utils.toPolygonShape
 import com.metrolist.shared.utils.formatDuration
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.Job
@@ -147,7 +147,7 @@ internal fun EyesFreePlayerContent(
     isPlaying: Boolean,
     duration: Long,
     isLiked: Boolean,
-    uiState: PlayerViewModel.UiState,
+    uiState: PlayerViewModel.PlayerUiState,
     onToggleLike: () -> Unit,
     onExit: () -> Unit,
     modifier: Modifier = Modifier,
@@ -443,7 +443,9 @@ internal fun EyesFreePlayerContent(
                 },
     ) {
         BlurredArtworkBackground(
-            thumbnailUrl = currentSong?.thumbnail,
+            url = currentSong?.displayThumbnail,
+            blurRadiusPx = 120f,
+            crossfade = true,
             modifier = Modifier.fillMaxSize().alpha(0.55f),
         )
 
@@ -519,7 +521,7 @@ internal fun EyesFreePlayerContent(
             ) {
                 val artworkShape = RoundedCornerShape(28.dp)
                 AsyncImage(
-                    model = currentSong?.thumbnail,
+                    url = currentSong?.displayThumbnail,
                     contentDescription = stringResource(Res.string.album_art),
                     contentScale = ContentScale.Crop,
                     modifier =
@@ -750,9 +752,9 @@ internal fun EyesFreePlayerContent(
                 Icon(
                     imageVector =
                         if (percent == 0) {
-                            MetrolistIcons.Outlined.VolumeOff
+                            MetrolistIcons.AutoMirrored.Outlined.VolumeOff
                         } else {
-                            MetrolistIcons.Outlined.VolumeUp
+                            MetrolistIcons.AutoMirrored.Outlined.VolumeUp
                         },
                     contentDescription = null,
                     tint =
