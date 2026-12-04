@@ -3,19 +3,28 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
 
 package com.metrolist.shared.ui.player
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -37,12 +47,18 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,11 +74,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -77,26 +93,38 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
-import com.metrolist.shared.generated.resources.eyes_free_exiting
+import com.metrolist.shared.generated.resources.eyes_free_brightness_level
+import com.metrolist.shared.generated.resources.eyes_free_dim_off
+import com.metrolist.shared.generated.resources.eyes_free_dim_on
+import com.metrolist.shared.generated.resources.eyes_free_double_tap_action
 import com.metrolist.shared.generated.resources.eyes_free_exit
+import com.metrolist.shared.generated.resources.eyes_free_exiting
+import com.metrolist.shared.generated.resources.eyes_free_hint_dim
 import com.metrolist.shared.generated.resources.eyes_free_hint_double_tap
 import com.metrolist.shared.generated.resources.eyes_free_hint_like
 import com.metrolist.shared.generated.resources.eyes_free_hint_play_pause
+import com.metrolist.shared.generated.resources.eyes_free_hint_seek_forward
 import com.metrolist.shared.generated.resources.eyes_free_hint_skip
 import com.metrolist.shared.generated.resources.eyes_free_hint_swipe_skip
 import com.metrolist.shared.generated.resources.eyes_free_hint_swipe_volume
 import com.metrolist.shared.generated.resources.eyes_free_hint_tap
 import com.metrolist.shared.generated.resources.eyes_free_hint_volume
 import com.metrolist.shared.generated.resources.eyes_free_hold_to_exit
+import com.metrolist.shared.generated.resources.eyes_free_keep_screen_on
 import com.metrolist.shared.generated.resources.eyes_free_liked
 import com.metrolist.shared.generated.resources.eyes_free_next
+import com.metrolist.shared.generated.resources.eyes_free_night_dim
+import com.metrolist.shared.generated.resources.eyes_free_night_dim_desc
+import com.metrolist.shared.generated.resources.eyes_free_options_title
 import com.metrolist.shared.generated.resources.eyes_free_paused
 import com.metrolist.shared.generated.resources.eyes_free_playing
 import com.metrolist.shared.generated.resources.eyes_free_previous
+import com.metrolist.shared.generated.resources.eyes_free_seek_plus_10
 import com.metrolist.shared.generated.resources.eyes_free_unliked
 import com.metrolist.shared.generated.resources.eyes_free_volume_percent
 import com.metrolist.shared.generated.resources.next
@@ -124,8 +152,9 @@ import kotlin.math.roundToInt
 private const val HOLD_ACTIVATION_DELAY_MS = 350L
 private const val HOLD_EXIT_DURATION_MS = 2_650L
 private const val DOUBLE_TAP_WINDOW_MS = 260L
-private const val HUD_AUTO_HIDE_MS = 1_100L
+private const val HUD_AUTO_HIDE_MS = 1_150L
 private const val VOLUME_HUD_AUTO_HIDE_MS = 950L
+private const val SEEK_FORWARD_STEP_MS = 10_000L
 
 private enum class DragAxis {
     NONE,
@@ -133,10 +162,19 @@ private enum class DragAxis {
     VERTICAL,
 }
 
+private enum class EyesFreeDoubleTapAction {
+    LIKE,
+    NIGHT_DIM,
+    SEEK_FORWARD,
+}
+
 private data class EyesFreeActionHud(
+    val id: Int,
     val icon: ImageVector,
     val label: String,
     val isLikeHighlight: Boolean = false,
+    val showRipple: Boolean = false,
+    val showFloatingHearts: Boolean = false,
 )
 
 @Composable
@@ -159,16 +197,30 @@ internal fun EyesFreePlayerContent(
     val viewConfiguration = LocalViewConfiguration.current
     val coroutineScope = rememberCoroutineScope()
 
-    platform.KeepScreenOnEffect(enabled = true)
+    var keepScreenOn by remember { mutableStateOf(true) }
+    var nightDimEnabled by remember { mutableStateOf(false) }
+    var dimBrightness by remember { mutableFloatStateOf(0.14f) }
+    var doubleTapAction by remember { mutableStateOf(EyesFreeDoubleTapAction.LIKE) }
+    var showOptionsSheet by remember { mutableStateOf(false) }
+
+    platform.KeepScreenOnEffect(enabled = keepScreenOn)
+    platform.WindowBrightnessEffect(brightnessFraction = if (nightDimEnabled) dimBrightness else null)
 
     NavigationBackHandler(enabled = backHandlerEnabled) {
-        onExit()
+        if (showOptionsSheet) {
+            showOptionsSheet = false
+        } else {
+            onExit()
+        }
     }
 
     val latestIsPlaying by rememberUpdatedState(isPlaying)
     val latestIsLiked by rememberUpdatedState(isLiked)
     val latestCanControl by rememberUpdatedState(canControlPlayback)
     val latestUiState by rememberUpdatedState(uiState)
+    val latestDuration by rememberUpdatedState(duration)
+    val latestDoubleTapAction by rememberUpdatedState(doubleTapAction)
+    val latestNightDim by rememberUpdatedState(nightDimEnabled)
     val latestOnToggleLike by rememberUpdatedState(onToggleLike)
     val latestOnExit by rememberUpdatedState(onExit)
 
@@ -213,9 +265,19 @@ internal fun EyesFreePlayerContent(
         icon: ImageVector,
         label: String,
         isLikeHighlight: Boolean = false,
+        showRipple: Boolean = false,
+        showFloatingHearts: Boolean = false,
     ) {
-        actionHud = EyesFreeActionHud(icon = icon, label = label, isLikeHighlight = isLikeHighlight)
         hudGeneration++
+        actionHud =
+            EyesFreeActionHud(
+                id = hudGeneration,
+                icon = icon,
+                label = label,
+                isLikeHighlight = isLikeHighlight,
+                showRipple = showRipple,
+                showFloatingHearts = showFloatingHearts,
+            )
         volumeHudVisible = false
     }
 
@@ -230,6 +292,7 @@ internal fun EyesFreePlayerContent(
             showActionHud(
                 icon = if (willPlay) MetrolistIcons.Rounded.PlayArrow else MetrolistIcons.Rounded.Pause,
                 label = label,
+                showRipple = true,
             )
         }
     }
@@ -268,18 +331,46 @@ internal fun EyesFreePlayerContent(
         }
     }
 
-    fun triggerToggleLike() {
-        val willLike = !latestIsLiked
-        latestOnToggleLike()
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+    fun triggerDoubleTapAction() {
         hasInteracted = true
-        coroutineScope.launch {
-            val label = getString(if (willLike) Res.string.eyes_free_liked else Res.string.eyes_free_unliked)
-            showActionHud(
-                icon = MetrolistIcons.Default.Favorite,
-                label = label,
-                isLikeHighlight = true,
-            )
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        when (latestDoubleTapAction) {
+            EyesFreeDoubleTapAction.LIKE -> {
+                val willLike = !latestIsLiked
+                latestOnToggleLike()
+                coroutineScope.launch {
+                    val label = getString(if (willLike) Res.string.eyes_free_liked else Res.string.eyes_free_unliked)
+                    showActionHud(
+                        icon = MetrolistIcons.Default.Favorite,
+                        label = label,
+                        isLikeHighlight = true,
+                        showFloatingHearts = willLike,
+                    )
+                }
+            }
+            EyesFreeDoubleTapAction.NIGHT_DIM -> {
+                val nextDim = !latestNightDim
+                nightDimEnabled = nextDim
+                coroutineScope.launch {
+                    val label = getString(if (nextDim) Res.string.eyes_free_dim_on else Res.string.eyes_free_dim_off)
+                    showActionHud(
+                        icon = if (nextDim) MetrolistIcons.Outlined.DarkMode else MetrolistIcons.Outlined.LightMode,
+                        label = label,
+                    )
+                }
+            }
+            EyesFreeDoubleTapAction.SEEK_FORWARD -> {
+                if (!latestCanControl) return
+                val current = playerSession?.currentPositionMs()?.coerceAtLeast(0L) ?: positionMs
+                val maxPos = latestDuration.coerceAtLeast(current + SEEK_FORWARD_STEP_MS)
+                val target = (current + SEEK_FORWARD_STEP_MS).coerceAtMost(maxPos)
+                playerSession?.seekTo(target)
+                positionMs = target
+                coroutineScope.launch {
+                    val label = getString(Res.string.eyes_free_seek_plus_10)
+                    showActionHud(icon = MetrolistIcons.Outlined.FastForward, label = label)
+                }
+            }
         }
     }
 
@@ -291,13 +382,45 @@ internal fun EyesFreePlayerContent(
     val likeActionLabel = stringResource(Res.string.eyes_free_hint_like)
     val exitActionLabel = stringResource(Res.string.eyes_free_exit)
 
+    val ambientTransition = rememberInfiniteTransition(label = "EyesFreeAmbient")
+    val ambientGlowAlpha by ambientTransition.animateFloat(
+        initialValue = 0.16f,
+        targetValue = 0.28f,
+        animationSpec =
+            infiniteRepeatable(
+                animation = tween(durationMillis = 3_200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+        label = "EyesFreeGlowAlpha",
+    )
+
+    val artworkScale by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.90f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "EyesFreeArtworkScale",
+    )
+    val artworkAlpha by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.72f,
+        animationSpec = tween(durationMillis = 220),
+        label = "EyesFreeArtworkAlpha",
+    )
+    val holdStageScale by animateFloatAsState(
+        targetValue = if (isHoldingToExit) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "EyesFreeHoldStageScale",
+    )
     val centerContentAlpha by animateFloatAsState(
-        targetValue = if (actionHud != null || volumeHudVisible) 0.28f else 1f,
+        targetValue =
+            when {
+                actionHud != null || volumeHudVisible -> 0.22f
+                isHoldingToExit -> 0.45f
+                else -> 1f
+            },
         animationSpec = tween(durationMillis = 180),
         label = "EyesFreeCenterAlpha",
     )
     val guideAlpha by animateFloatAsState(
-        targetValue = if (hasInteracted) 0.48f else 0.92f,
+        targetValue = if (hasInteracted) 0.56f else 0.95f,
         animationSpec = tween(durationMillis = 400),
         label = "EyesFreeGuideAlpha",
     )
@@ -328,7 +451,7 @@ internal fun EyesFreePlayerContent(
                                 true
                             },
                             CustomAccessibilityAction(likeActionLabel) {
-                                triggerToggleLike()
+                                onToggleLike()
                                 true
                             },
                             CustomAccessibilityAction(exitActionLabel) {
@@ -395,7 +518,7 @@ internal fun EyesFreePlayerContent(
                                             if (activeTapJob != null && activeTapJob.isActive) {
                                                 activeTapJob.cancel()
                                                 pendingSingleTapJob = null
-                                                triggerToggleLike()
+                                                triggerDoubleTapAction()
                                             } else {
                                                 pendingSingleTapJob =
                                                     coroutineScope.launch {
@@ -457,8 +580,8 @@ internal fun EyesFreePlayerContent(
                         Brush.radialGradient(
                             colors =
                                 listOf(
-                                    tintColor.copy(alpha = 0.24f),
-                                    Color.Black.copy(alpha = 0.82f),
+                                    tintColor.copy(alpha = if (isPlaying) ambientGlowAlpha else 0.14f),
+                                    Color.Black.copy(alpha = 0.80f),
                                     Color.Black.copy(alpha = 0.96f),
                                 ),
                         ),
@@ -474,22 +597,22 @@ internal fun EyesFreePlayerContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top subtle hold-to-exit status (only visible while holding)
+            // Top hold-to-exit ring pill (visible only while holding)
             Box(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.animation.AnimatedVisibility(
+                AnimatedVisibility(
                     visible = isHoldingToExit,
-                    enter = fadeIn() + scaleIn(initialScale = 0.9f),
-                    exit = fadeOut() + scaleOut(targetScale = 0.9f),
+                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f),
+                    exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.88f),
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -516,48 +639,69 @@ internal fun EyesFreePlayerContent(
                     Modifier
                         .fillMaxWidth()
                         .widthIn(max = 420.dp)
-                        .alpha(centerContentAlpha),
+                        .graphicsLayer {
+                            scaleX = holdStageScale
+                            scaleY = holdStageScale
+                            alpha = centerContentAlpha
+                        },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val artworkShape = RoundedCornerShape(28.dp)
-                AsyncImage(
-                    url = currentSong?.displayThumbnail,
-                    contentDescription = stringResource(Res.string.album_art),
-                    contentScale = ContentScale.Crop,
-                    modifier =
-                        Modifier
-                            .size(196.dp)
-                            .shadow(18.dp, artworkShape, clip = false)
-                            .clip(artworkShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                )
+                AnimatedContent(
+                    targetState = currentSong,
+                    contentKey = { it?.id },
+                    transitionSpec = {
+                        (fadeIn(tween(260)) + scaleIn(initialScale = 0.94f, animationSpec = tween(260)))
+                            .togetherWith(fadeOut(tween(180)))
+                    },
+                    label = "EyesFreeTrackTransition",
+                ) { song ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val artworkShape = RoundedCornerShape(28.dp)
+                        AsyncImage(
+                            url = song?.displayThumbnail,
+                            contentDescription = stringResource(Res.string.album_art),
+                            contentScale = ContentScale.Crop,
+                            modifier =
+                                Modifier
+                                    .size(196.dp)
+                                    .graphicsLayer {
+                                        scaleX = artworkScale
+                                        scaleY = artworkScale
+                                        alpha = artworkAlpha
+                                    }
+                                    .shadow(20.dp, artworkShape, clip = false)
+                                    .clip(artworkShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        )
 
-                Spacer(Modifier.height(28.dp))
+                        Spacer(Modifier.height(28.dp))
 
-                Text(
-                    text = currentSong?.title ?: stringResource(Res.string.unknown),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                        Text(
+                            text = song?.title ?: stringResource(Res.string.unknown),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
 
-                Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(6.dp))
 
-                val artistText =
-                    currentSong?.artists?.joinToString(", ") { it.name }.orEmpty().ifBlank {
-                        stringResource(Res.string.unknown)
+                        val artistText =
+                            song?.artists?.joinToString(", ") { it.name }.orEmpty().ifBlank {
+                                stringResource(Res.string.unknown)
+                            }
+                        Text(
+                            text = artistText,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                Text(
-                    text = artistText,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White.copy(alpha = 0.72f),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                }
 
                 Spacer(Modifier.height(28.dp))
 
@@ -594,7 +738,20 @@ internal fun EyesFreePlayerContent(
                 }
             }
 
-            // Bottom gesture hint capsule + subtle hold-to-exit caption
+            // Bottom gesture guide + tappable brightness/options footer
+            val doubleTapLabel =
+                when (doubleTapAction) {
+                    EyesFreeDoubleTapAction.LIKE -> stringResource(Res.string.eyes_free_hint_like)
+                    EyesFreeDoubleTapAction.NIGHT_DIM -> stringResource(Res.string.eyes_free_hint_dim)
+                    EyesFreeDoubleTapAction.SEEK_FORWARD -> stringResource(Res.string.eyes_free_hint_seek_forward)
+                }
+            val doubleTapIcon =
+                when (doubleTapAction) {
+                    EyesFreeDoubleTapAction.LIKE -> MetrolistIcons.Default.Favorite
+                    EyesFreeDoubleTapAction.NIGHT_DIM -> MetrolistIcons.Outlined.DarkMode
+                    EyesFreeDoubleTapAction.SEEK_FORWARD -> MetrolistIcons.Outlined.FastForward
+                }
+
             Column(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp).alpha(guideAlpha),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -602,136 +759,122 @@ internal fun EyesFreePlayerContent(
             ) {
                 Surface(
                     shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.Top,
                     ) {
                         GestureHintItem(
+                            icon = MetrolistIcons.Rounded.PlayArrow,
                             title = stringResource(Res.string.eyes_free_hint_tap),
                             subtitle = stringResource(Res.string.eyes_free_hint_play_pause),
                             modifier = Modifier.weight(1f),
-                        ) {
-                            TapHintGlyph(color = Color.White)
-                        }
+                        )
                         GestureHintItem(
+                            icon = MetrolistIcons.Rounded.SkipNext,
                             title = stringResource(Res.string.eyes_free_hint_swipe_skip),
                             subtitle = stringResource(Res.string.eyes_free_hint_skip),
                             modifier = Modifier.weight(1f),
-                        ) {
-                            SwipeHorizontalGlyph(color = Color.White)
-                        }
+                        )
                         GestureHintItem(
+                            icon = MetrolistIcons.AutoMirrored.Outlined.VolumeUp,
                             title = stringResource(Res.string.eyes_free_hint_swipe_volume),
                             subtitle = stringResource(Res.string.eyes_free_hint_volume),
                             modifier = Modifier.weight(1f),
-                        ) {
-                            SwipeVerticalGlyph(color = Color.White)
-                        }
+                        )
                         GestureHintItem(
+                            icon = doubleTapIcon,
                             title = stringResource(Res.string.eyes_free_hint_double_tap),
-                            subtitle = stringResource(Res.string.eyes_free_hint_like),
+                            subtitle = doubleTapLabel,
                             modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(
-                                imageVector = MetrolistIcons.Default.Favorite,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        )
                     }
                 }
 
-                Text(
-                    text = stringResource(Res.string.eyes_free_hold_to_exit),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.52f),
-                    textAlign = TextAlign.Center,
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.09f),
+                    modifier =
+                        Modifier
+                            .clip(CircleShape)
+                            .clickable { showOptionsSheet = true },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.Tune,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.72f),
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(Res.string.eyes_free_hold_to_exit),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
         }
 
-        // Expressive Scalloped Center HUD (Play/Pause, Skip, Like)
+        // Expressive Scalloped Center HUD (Play/Pause, Skip, Like, Night Dim, Seek)
         AnimatedVisibility(
             visible = actionHud != null,
-            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(180)),
-            exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.9f, animationSpec = tween(200)),
+            enter =
+                fadeIn(tween(150)) +
+                    scaleIn(
+                        initialScale = 0.72f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                    ),
+            exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.88f, animationSpec = tween(200)),
             modifier = Modifier.align(Alignment.Center),
         ) {
             actionHud?.let { hud ->
-                val badgeColor =
-                    if (hud.isLikeHighlight) {
-                        MaterialTheme.colorScheme.errorContainer
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
-                    }
-                val iconTint =
-                    if (hud.isLikeHighlight) {
-                        MaterialTheme.colorScheme.onErrorContainer
-                    } else {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(124.dp)
-                                .clip(MaterialShapes.Cookie9Sided.toPolygonShape())
-                                .background(badgeColor),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = hud.icon,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(48.dp),
-                        )
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-                    ) {
-                        Text(
-                            text = hud.label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 260.dp).padding(horizontal = 18.dp, vertical = 10.dp),
-                        )
-                    }
-                }
+                EyesFreeActionHudContent(hud = hud)
             }
         }
 
         // Expressive Vertical Volume Pill HUD
         AnimatedVisibility(
             visible = volumeHudVisible,
-            enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.92f, animationSpec = tween(150)),
-            exit = fadeOut(tween(220)),
+            enter =
+                fadeIn(tween(120)) +
+                    scaleIn(
+                        initialScale = 0.88f,
+                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                    ),
+            exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.92f, animationSpec = tween(200)),
             modifier = Modifier.align(Alignment.Center),
         ) {
             val percent = (volumeFraction * 100f).roundToInt().coerceIn(0, 100)
             val animatedFill by animateFloatAsState(
                 targetValue = volumeFraction.coerceIn(0f, 1f),
-                animationSpec = tween(durationMillis = 70),
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessHigh),
                 label = "EyesFreeVolumeFill",
+            )
+            val pillScale by animateFloatAsState(
+                targetValue = if (isAdjustingVolume) 1.04f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "EyesFreeVolumePillScale",
             )
             Box(
                 modifier =
                     Modifier
+                        .graphicsLayer {
+                            scaleX = pillScale
+                            scaleY = pillScale
+                        }
                         .width(86.dp)
                         .height(228.dp)
                         .clip(RoundedCornerShape(43.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f)),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f)),
             ) {
                 Box(
                     modifier =
@@ -768,14 +911,240 @@ internal fun EyesFreePlayerContent(
             }
         }
     }
+
+    if (showOptionsSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showOptionsSheet = false },
+            sheetState = sheetState,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.eyes_free_options_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(Res.string.eyes_free_night_dim),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = stringResource(Res.string.eyes_free_night_dim_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = nightDimEnabled,
+                        onCheckedChange = { nightDimEnabled = it },
+                    )
+                }
+
+                AnimatedVisibility(visible = nightDimEnabled) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.eyes_free_brightness_level),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Text(
+                                text = stringResource(Res.string.eyes_free_volume_percent, (dimBrightness * 100).roundToInt()),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Slider(
+                            value = dimBrightness,
+                            onValueChange = { dimBrightness = it },
+                            valueRange = 0.05f..1f,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.eyes_free_keep_screen_on),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Switch(
+                        checked = keepScreenOn,
+                        onCheckedChange = { keepScreenOn = it },
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(Res.string.eyes_free_double_tap_action),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = doubleTapAction == EyesFreeDoubleTapAction.LIKE,
+                            onClick = { doubleTapAction = EyesFreeDoubleTapAction.LIKE },
+                            label = { Text(stringResource(Res.string.eyes_free_hint_like)) },
+                        )
+                        FilterChip(
+                            selected = doubleTapAction == EyesFreeDoubleTapAction.NIGHT_DIM,
+                            onClick = { doubleTapAction = EyesFreeDoubleTapAction.NIGHT_DIM },
+                            label = { Text(stringResource(Res.string.eyes_free_hint_dim)) },
+                        )
+                        FilterChip(
+                            selected = doubleTapAction == EyesFreeDoubleTapAction.SEEK_FORWARD,
+                            onClick = { doubleTapAction = EyesFreeDoubleTapAction.SEEK_FORWARD },
+                            label = { Text(stringResource(Res.string.eyes_free_hint_seek_forward)) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EyesFreeActionHudContent(hud: EyesFreeActionHud) {
+    val badgeColor =
+        if (hud.isLikeHighlight) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        }
+    val iconTint =
+        if (hud.isLikeHighlight) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        }
+
+    var animated by remember(hud.id) { mutableStateOf(false) }
+    LaunchedEffect(hud.id) {
+        animated = true
+    }
+
+    val badgeRotation by animateFloatAsState(
+        targetValue = if (animated) 0f else -14f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "EyesFreeHudRotation",
+    )
+    val rippleScale by animateFloatAsState(
+        targetValue = if (animated) 1.65f else 0.9f,
+        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        label = "EyesFreeHudRippleScale",
+    )
+    val rippleAlpha by animateFloatAsState(
+        targetValue = if (animated) 0f else 0.45f,
+        animationSpec = tween(durationMillis = 520),
+        label = "EyesFreeHudRippleAlpha",
+    )
+    val heartFloat by animateFloatAsState(
+        targetValue = if (animated) 1f else 0f,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "EyesFreeFloatingHearts",
+    )
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (hud.showRipple) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(124.dp)
+                            .graphicsLayer {
+                                scaleX = rippleScale
+                                scaleY = rippleScale
+                                alpha = rippleAlpha
+                            }
+                            .clip(CircleShape)
+                            .background(badgeColor),
+                )
+            }
+
+            if (hud.showFloatingHearts) {
+                val heartAlpha = (1f - heartFloat).coerceIn(0f, 1f)
+                Icon(
+                    imageVector = MetrolistIcons.Default.Favorite,
+                    contentDescription = null,
+                    tint = badgeColor,
+                    modifier =
+                        Modifier
+                            .offset { IntOffset((-48 * heartFloat).roundToInt(), (-88 * heartFloat).roundToInt()) }
+                            .size(18.dp)
+                            .alpha(heartAlpha),
+                )
+                Icon(
+                    imageVector = MetrolistIcons.Default.Favorite,
+                    contentDescription = null,
+                    tint = badgeColor,
+                    modifier =
+                        Modifier
+                            .offset { IntOffset((52 * heartFloat).roundToInt(), (-76 * heartFloat).roundToInt()) }
+                            .size(14.dp)
+                            .alpha(heartAlpha),
+                )
+            }
+
+            Box(
+                modifier =
+                    Modifier
+                        .size(124.dp)
+                        .graphicsLayer { rotationZ = badgeRotation }
+                        .clip(MaterialShapes.Cookie9Sided.toPolygonShape())
+                        .background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = hud.icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(48.dp),
+                )
+            }
+        }
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+        ) {
+            Text(
+                text = hud.label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 260.dp).padding(horizontal = 18.dp, vertical = 10.dp),
+            )
+        }
+    }
 }
 
 @Composable
 private fun GestureHintItem(
+    icon: ImageVector,
     title: String,
     subtitle: String,
     modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
 ) {
     Column(
         modifier = modifier.padding(horizontal = 4.dp),
@@ -790,7 +1159,12 @@ private fun GestureHintItem(
                     .background(Color.White.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            icon()
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp),
+            )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
@@ -806,57 +1180,10 @@ private fun GestureHintItem(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 10.sp,
-                color = Color.White.copy(alpha = 0.68f),
+                color = Color.White.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-private fun TapHintGlyph(color: Color) {
-    Canvas(modifier = Modifier.size(18.dp)) {
-        drawCircle(
-            color = color,
-            radius = size.minDimension * 0.42f,
-            style = Stroke(width = 1.75.dp.toPx()),
-        )
-        drawCircle(
-            color = color,
-            radius = size.minDimension * 0.18f,
-        )
-    }
-}
-
-@Composable
-private fun SwipeHorizontalGlyph(color: Color) {
-    Canvas(modifier = Modifier.size(18.dp)) {
-        val strokePx = 1.75.dp.toPx()
-        val cy = size.height / 2f
-        val left = size.width * 0.15f
-        val right = size.width * 0.85f
-        val head = size.width * 0.22f
-        drawLine(color, Offset(left, cy), Offset(right, cy), strokeWidth = strokePx, cap = StrokeCap.Round)
-        drawLine(color, Offset(left, cy), Offset(left + head, cy - head), strokeWidth = strokePx, cap = StrokeCap.Round)
-        drawLine(color, Offset(left, cy), Offset(left + head, cy + head), strokeWidth = strokePx, cap = StrokeCap.Round)
-        drawLine(color, Offset(right, cy), Offset(right - head, cy - head), strokeWidth = strokePx, cap = StrokeCap.Round)
-        drawLine(color, Offset(right, cy), Offset(right - head, cy + head), strokeWidth = strokePx, cap = StrokeCap.Round)
-    }
-}
-
-@Composable
-private fun SwipeVerticalGlyph(color: Color) {
-    Canvas(modifier = Modifier.size(18.dp)) {
-        val strokePx = 1.75.dp.toPx()
-        val cx = size.width / 2f
-        val top = size.height * 0.15f
-        val bottom = size.height * 0.85f
-        val head = size.height * 0.22f
-        drawLine(color, Offset(cx, top), Offset(cx, bottom), strokeWidth = strokePx, cap = StrokeCap.Round)
-        drawLine(color, Offset(cx, top), Offset(cx - head, top + head), strokeWidth = strokePx, cap = StrokeCap.Round)
-        drawLine(color, Offset(cx, top), Offset(cx + head, top + head), strokeWidth = strokePx, cap = StrokeCap.Round)
-        drawLine(color, Offset(cx, bottom), Offset(cx - head, bottom - head), strokeWidth = strokePx, cap = StrokeCap.Round)
-        drawLine(color, Offset(cx, bottom), Offset(cx + head, bottom - head), strokeWidth = strokePx, cap = StrokeCap.Round)
     }
 }

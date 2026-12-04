@@ -1482,7 +1482,7 @@ fun PlayerScreen(
                                 .background(backgroundColor),
                     )
 
-                    if (isPlayerContentVisible && !isInPipMode && !isFullscreen) {
+                    if (isPlayerContentVisible && !isInPipMode && !isFullscreen && !isEyesFreeMode) {
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (queueCoversPlayer) 0f else 1f }) {
                             if (playerBackground == PlayerBackgroundStyle.BLURRED_ARTWORK && currentSong?.displayThumbnail != null) {
                                 PlayerBackgroundArtwork(currentSong.displayThumbnail!!, artworkCrossfade) { backgroundUrl ->
@@ -1669,19 +1669,7 @@ fun PlayerScreen(
                                 },
                     ) {
                         val sharedTransitionScope = this
-                        if (isEyesFreeMode) {
-                            EyesFreePlayerContent(
-                                canControlPlayback = !isListenTogetherGuest,
-                                backHandlerEnabled = isPlayerBackHandlerEnabled,
-                                currentSong = currentSong,
-                                isPlaying = isPlaying,
-                                duration = duration,
-                                isLiked = isLiked,
-                                uiState = uiState,
-                                onToggleLike = toggleDisplayedLike,
-                                onExit = { viewModel.setEyesFreeMode(false) },
-                            )
-                        } else if (isFullscreen) {
+                        if (isFullscreen) {
                             FullscreenPlayerContent(
                                 canControlPlayback = !isListenTogetherGuest,
                                 backHandlerEnabled = isPlayerBackHandlerEnabled,
@@ -2868,7 +2856,7 @@ fun PlayerScreen(
                         }
                     }
 
-                    if (!useLandscapeLayout) {
+                    if (!useLandscapeLayout && !isEyesFreeMode) {
                         playerControlsTransition.AnimatedVisibility(
                             visible = { (_, minimalUi) -> !minimalUi && !lyricsFullscreen },
                             enter =
@@ -3119,6 +3107,24 @@ fun PlayerScreen(
                                 }
                             }
                         }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isEyesFreeMode,
+                        enter = fadeIn(tween(260)) + scaleIn(initialScale = 0.95f, animationSpec = tween(280)),
+                        exit = fadeOut(tween(200)) + scaleOut(targetScale = 0.95f, animationSpec = tween(220)),
+                    ) {
+                        EyesFreePlayerContent(
+                            canControlPlayback = !isListenTogetherGuest,
+                            backHandlerEnabled = isPlayerBackHandlerEnabled,
+                            currentSong = currentSong,
+                            isPlaying = isPlaying,
+                            duration = duration,
+                            isLiked = isLiked,
+                            uiState = uiState,
+                            onToggleLike = toggleDisplayedLike,
+                            onExit = { viewModel.setEyesFreeMode(false) },
+                        )
                     }
 
                     PopupVisibility(visible = showPlayerMenu) {

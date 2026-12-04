@@ -238,6 +238,26 @@ class AndroidPlayerPlatform(
         }
     }
 
+    @Composable
+    override fun WindowBrightnessEffect(brightnessFraction: Float?) {
+        DisposableEffect(activity, brightnessFraction) {
+            val window = activity?.window ?: return@DisposableEffect onDispose {}
+            val originalBrightness = window.attributes.screenBrightness
+            if (brightnessFraction != null) {
+                window.attributes =
+                    window.attributes.apply {
+                        screenBrightness = brightnessFraction.coerceIn(0.02f, 1f)
+                    }
+            }
+            onDispose {
+                window.attributes =
+                    window.attributes.apply {
+                        screenBrightness = originalBrightness
+                    }
+            }
+        }
+    }
+
     override fun getMediaVolumeFraction(): Float? {
         val audioManager = activity?.getSystemService(AudioManager::class.java) ?: return null
         val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)

@@ -163,6 +163,9 @@ interface PlayerPlatform {
     @Composable
     fun KeepScreenOnEffect(enabled: Boolean) {}
 
+    @Composable
+    fun WindowBrightnessEffect(brightnessFraction: Float?) {}
+
     fun getMediaVolumeFraction(): Float? = null
 
     fun setMediaVolumeFraction(fraction: Float): Float? = null
