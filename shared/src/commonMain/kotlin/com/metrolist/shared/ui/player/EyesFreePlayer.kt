@@ -606,35 +606,10 @@ internal fun EyesFreePlayerContent(
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                AnimatedVisibility(
+                HoldToExitPill(
                     visible = isHoldingToExit,
-                    enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f),
-                    exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.88f),
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            CircularProgressIndicator(
-                                progress = { holdExitProgress },
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 3.dp,
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-                            )
-                            Text(
-                                text = stringResource(Res.string.eyes_free_exiting),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                    }
-                }
+                    progress = holdExitProgress,
+                )
             }
 
             // Center track info + non-interactive expressive wavy progress
@@ -1030,6 +1005,42 @@ internal fun EyesFreePlayerContent(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HoldToExitPill(
+    visible: Boolean,
+    progress: Float,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.88f),
+        exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.88f),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 3.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+                )
+                Text(
+                    text = stringResource(Res.string.eyes_free_exiting),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
     }
