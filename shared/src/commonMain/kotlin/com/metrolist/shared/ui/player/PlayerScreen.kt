@@ -1355,7 +1355,7 @@ fun PlayerScreen(
                     if (!isTv) {
                         add(
                             PlayerMenuAction(
-                                icon = MetrolistIcons.Outlined.DirectionsCar,
+                                icon = MetrolistIcons.Filled.VisibilityOff,
                                 title = stringResource(Res.string.eyes_free_mode),
                                 description = stringResource(Res.string.eyes_free_mode_desc),
                                 selected = uiState.isEyesFreeMode,

@@ -55,6 +55,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -135,7 +136,7 @@ import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.playback.LocalPlayerSession
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
 import com.metrolist.shared.ui.components.images.AsyncImage
-import com.metrolist.shared.ui.components.sliders.WavyProgress
+import com.metrolist.shared.ui.components.sliders.PlaybackProgressSlider
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.toPolygonShape
@@ -175,6 +176,7 @@ private data class EyesFreeActionHud(
     val isLikeHighlight: Boolean = false,
     val showRipple: Boolean = false,
     val showFloatingHearts: Boolean = false,
+    val slideDirection: Int = 0,
 )
 
 @Composable
@@ -267,6 +269,7 @@ internal fun EyesFreePlayerContent(
         isLikeHighlight: Boolean = false,
         showRipple: Boolean = false,
         showFloatingHearts: Boolean = false,
+        slideDirection: Int = 0,
     ) {
         hudGeneration++
         actionHud =
@@ -277,6 +280,7 @@ internal fun EyesFreePlayerContent(
                 isLikeHighlight = isLikeHighlight,
                 showRipple = showRipple,
                 showFloatingHearts = showFloatingHearts,
+                slideDirection = slideDirection,
             )
         volumeHudVisible = false
     }
@@ -310,7 +314,7 @@ internal fun EyesFreePlayerContent(
                 } else {
                     getString(Res.string.next)
                 }
-            showActionHud(icon = MetrolistIcons.Rounded.SkipNext, label = label)
+            showActionHud(icon = MetrolistIcons.Rounded.SkipNext, label = label, slideDirection = 1)
         }
     }
 
@@ -327,7 +331,7 @@ internal fun EyesFreePlayerContent(
                 } else {
                     getString(Res.string.previous)
                 }
-            showActionHud(icon = MetrolistIcons.Rounded.SkipPrevious, label = label)
+            showActionHud(icon = MetrolistIcons.Rounded.SkipPrevious, label = label, slideDirection = -1)
         }
     }
 
@@ -707,15 +711,26 @@ internal fun EyesFreePlayerContent(
 
                 val progressFraction =
                     if (duration > 0L) (positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
-                WavyProgress(
-                    progress = { progressFraction },
-                    amplitude = if (isPlaying) 1f else 0f,
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color.White.copy(alpha = 0.22f),
-                    stroke = waveStroke,
-                    gapSize = 6.dp,
-                    moving = isPlaying,
-                    thumbRadius = 0.dp,
+                val activeTrackColor = MaterialTheme.colorScheme.primary
+                val inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                PlaybackProgressSlider(
+                    value = progressFraction,
+                    valueProvider = { progressFraction },
+                    onValueChange = {},
+                    onValueChangeFinished = {},
+                    enabled = false,
+                    showThumb = false,
+                    isPlaying = isPlaying,
+                    animate = true,
+                    colors =
+                        SliderDefaults.colors(
+                            thumbColor = activeTrackColor,
+                            activeTrackColor = activeTrackColor,
+                            inactiveTrackColor = inactiveTrackColor,
+                            disabledThumbColor = activeTrackColor,
+                            disabledActiveTrackColor = activeTrackColor,
+                            disabledInactiveTrackColor = inactiveTrackColor,
+                        ),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -1041,9 +1056,14 @@ private fun EyesFreeActionHudContent(hud: EyesFreeActionHud) {
     }
 
     val badgeRotation by animateFloatAsState(
-        targetValue = if (animated) 0f else -14f,
+        targetValue = if (animated) 0f else if (hud.slideDirection != 0) hud.slideDirection * 10f else -14f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "EyesFreeHudRotation",
+    )
+    val badgeSlideX by animateFloatAsState(
+        targetValue = if (animated) 0f else hud.slideDirection * 64f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "EyesFreeHudSlideX",
     )
     val rippleScale by animateFloatAsState(
         targetValue = if (animated) 1.65f else 0.9f,
@@ -1109,7 +1129,10 @@ private fun EyesFreeActionHudContent(hud: EyesFreeActionHud) {
                 modifier =
                     Modifier
                         .size(124.dp)
-                        .graphicsLayer { rotationZ = badgeRotation }
+                        .graphicsLayer {
+                            translationX = badgeSlideX
+                            rotationZ = badgeRotation
+                        }
                         .clip(MaterialShapes.Cookie9Sided.toPolygonShape())
                         .background(badgeColor),
                 contentAlignment = Alignment.Center,
