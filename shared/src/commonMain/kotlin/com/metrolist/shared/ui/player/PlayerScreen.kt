@@ -176,6 +176,8 @@ import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
+import com.metrolist.shared.generated.resources.eyes_free_mode
+import com.metrolist.shared.generated.resources.eyes_free_mode_desc
 import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.menu_seek_backward
 import com.metrolist.shared.generated.resources.menu_seek_forward
@@ -819,6 +821,9 @@ fun PlayerScreen(
     val isLandscape = windowSize.width > windowSize.height
     val isImmersive = Settings.shared.immersivePlayer
     val allowArtworkExpansion = !isImmersive || !isLandscape || uiState.isVideoModeActive
+    val isTv = LocalIsTv.current
+    val isInPipMode = LocalIsInPipMode.current
+    val isEyesFreeMode = uiState.isEyesFreeMode && !isTv && !isInPipMode
     val isFullscreen = uiState.isFullscreen && allowArtworkExpansion
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val artworkRequestSize = playerArtworkRequestSize(windowSize, playerThumbnailStyle, isFullscreen)
@@ -952,6 +957,7 @@ fun PlayerScreen(
 
     NavigationBackHandler(enabled = isPlayerBackHandlerEnabled) {
         when {
+            isEyesFreeMode -> viewModel.setEyesFreeMode(false)
             showLyricsOffsetEditor -> showLyricsOffsetEditor = false
             uiState.isLyricsExpanded -> viewModel.setLyricsExpanded(false)
             uiState.isQueueVisible -> viewModel.setQueueVisible(false)
@@ -960,12 +966,10 @@ fun PlayerScreen(
         }
     }
 
-    val isTv = LocalIsTv.current
-    val isInPipMode = LocalIsInPipMode.current
-
     LaunchedEffect(bottomSheetState.isCollapsed, bottomSheetState.isDismissed, isInPipMode) {
-        if ((bottomSheetState.isCollapsed || bottomSheetState.isDismissed || isInPipMode) && uiState.isFullscreen) {
-            viewModel.setFullscreen(false)
+        if (bottomSheetState.isCollapsed || bottomSheetState.isDismissed || isInPipMode) {
+            if (uiState.isFullscreen) viewModel.setFullscreen(false)
+            if (uiState.isEyesFreeMode) viewModel.setEyesFreeMode(false)
         }
     }
 
@@ -1125,7 +1129,7 @@ fun PlayerScreen(
         label = "TextBackgroundColor",
     )
     platform.PlayerWindowEffects(
-        hideSystemBars = shouldHideSystemBars,
+        hideSystemBars = shouldHideSystemBars || isEyesFreeMode,
         lockLandscape =
             !isTv && isFullscreen && !bottomSheetState.isCollapsed && !bottomSheetState.isDismissed && !isInPipMode,
         lightStatusBars = (textBackgroundColor.luminance() < 0.5f).takeIf { playerContentState.isVisible },
@@ -1345,6 +1349,24 @@ fun PlayerScreen(
                     }
                 } else {
                     emptyList()
+                }
+            val playerMenuExtraActions =
+                buildList {
+                    if (!isTv) {
+                        add(
+                            PlayerMenuAction(
+                                icon = MetrolistIcons.Outlined.DirectionsCar,
+                                title = stringResource(Res.string.eyes_free_mode),
+                                description = stringResource(Res.string.eyes_free_mode_desc),
+                                selected = uiState.isEyesFreeMode,
+                                onClick = {
+                                    showPlayerMenu = false
+                                    viewModel.toggleEyesFreeMode()
+                                },
+                            ),
+                        )
+                    }
+                    addAll(landscapeMenuActions)
                 }
             val queuePanelWidth = minOf(480.dp, screenWidth / 2)
             val queuePanelSlidePx = with(LocalDensity.current) { queuePanelWidth.toPx() } / 2f
@@ -1647,7 +1669,19 @@ fun PlayerScreen(
                                 },
                     ) {
                         val sharedTransitionScope = this
-                        if (isFullscreen) {
+                        if (isEyesFreeMode) {
+                            EyesFreePlayerContent(
+                                canControlPlayback = !isListenTogetherGuest,
+                                backHandlerEnabled = isPlayerBackHandlerEnabled,
+                                currentSong = currentSong,
+                                isPlaying = isPlaying,
+                                duration = duration,
+                                isLiked = isLiked,
+                                uiState = uiState,
+                                onToggleLike = toggleDisplayedLike,
+                                onExit = { viewModel.setEyesFreeMode(false) },
+                            )
+                        } else if (isFullscreen) {
                             FullscreenPlayerContent(
                                 canControlPlayback = !isListenTogetherGuest,
                                 backHandlerEnabled = isPlayerBackHandlerEnabled,
@@ -3098,7 +3132,7 @@ fun PlayerScreen(
                                 showPlayerMenu = false
                                 showSongDetails = true
                             },
-                            extraActions = landscapeMenuActions,
+                            extraActions = playerMenuExtraActions,
                         )
                     }
 

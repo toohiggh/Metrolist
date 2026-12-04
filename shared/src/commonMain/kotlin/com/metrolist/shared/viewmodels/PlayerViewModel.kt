@@ -1319,6 +1319,16 @@ class PlayerViewModel(
         }
     }
 
+    fun toggleEyesFreeMode() {
+        _uiState.value = _uiState.value.copy(isEyesFreeMode = !_uiState.value.isEyesFreeMode)
+    }
+
+    fun setEyesFreeMode(isEyesFreeMode: Boolean) {
+        if (_uiState.value.isEyesFreeMode != isEyesFreeMode) {
+            _uiState.value = _uiState.value.copy(isEyesFreeMode = isEyesFreeMode)
+        }
+    }
+
     fun toggleRepeat() {
         playerConnection.cycleRepeatMode()
     }
@@ -2123,6 +2133,7 @@ class PlayerViewModel(
         val isVideoModeActive: Boolean = false,
         val isVideoModeResolving: Boolean = false,
         val isFullscreen: Boolean = false,
+        val isEyesFreeMode: Boolean = false,
         val isQueueVisible: Boolean = false,
         val isVideoAvailable: Boolean = false,
         val isSubtitleActive: Boolean = false,

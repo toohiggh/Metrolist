@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Build
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
@@ -79,6 +80,7 @@ import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.LyricsUiState
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
@@ -219,6 +221,37 @@ class AndroidPlayerPlatform(
                 if (hideSystemBars) insetsController.show(WindowInsetsCompat.Type.systemBars())
             }
         }
+    }
+
+    @Composable
+    override fun KeepScreenOnEffect(enabled: Boolean) {
+        val hostView = LocalView.current
+        DisposableEffect(hostView, enabled) {
+            if (enabled) {
+                hostView.keepScreenOn = true
+            }
+            onDispose {
+                if (enabled) {
+                    hostView.keepScreenOn = false
+                }
+            }
+        }
+    }
+
+    override fun getMediaVolumeFraction(): Float? {
+        val audioManager = activity?.getSystemService(AudioManager::class.java) ?: return null
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (max <= 0) return null
+        return (audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max).coerceIn(0f, 1f)
+    }
+
+    override fun setMediaVolumeFraction(fraction: Float): Float? {
+        val audioManager = activity?.getSystemService(AudioManager::class.java) ?: return null
+        val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        if (max <= 0) return null
+        val target = (fraction.coerceIn(0f, 1f) * max).roundToInt().coerceIn(0, max)
+        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+        return (target.toFloat() / max).coerceIn(0f, 1f)
     }
 
     override fun enterPictureInPicture(

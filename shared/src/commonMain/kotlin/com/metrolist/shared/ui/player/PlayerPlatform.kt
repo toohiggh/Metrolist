@@ -159,6 +159,13 @@ interface PlayerPlatform {
         title: String,
         songs: List<SongItem>,
     )
+
+    @Composable
+    fun KeepScreenOnEffect(enabled: Boolean) {}
+
+    fun getMediaVolumeFraction(): Float? = null
+
+    fun setMediaVolumeFraction(fraction: Float): Float? = null
 }
 
 val LocalPlayerPlatform = staticCompositionLocalOf<PlayerPlatform> { error("No PlayerPlatform provided") }
