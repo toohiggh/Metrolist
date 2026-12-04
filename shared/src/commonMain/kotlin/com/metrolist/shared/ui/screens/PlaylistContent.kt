@@ -375,7 +375,10 @@ fun PlaylistContent(
                 val haptics = rememberMetrolistHaptics()
                 val reorderableState =
                     if (reorderMode) {
-                        rememberReorderableLazyListState(activeListState) { from, to ->
+                        rememberReorderableLazyListState(
+                            lazyListState = activeListState,
+                            scrollThresholdPadding = if (isWide) PaddingValues(0.dp) else contentPadding,
+                        ) { from, to ->
                             val fromIndex = songIndexByKey[from.key]
                             val toIndex = songIndexByKey[to.key]
                             if (fromIndex != null && toIndex != null) {
