@@ -14,6 +14,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -102,6 +103,8 @@ import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
 import com.metrolist.shared.generated.resources.eyes_free_brightness_level
+import com.metrolist.shared.generated.resources.eyes_free_burn_in_protection
+import com.metrolist.shared.generated.resources.eyes_free_burn_in_protection_desc
 import com.metrolist.shared.generated.resources.eyes_free_dim_off
 import com.metrolist.shared.generated.resources.eyes_free_dim_on
 import com.metrolist.shared.generated.resources.eyes_free_double_tap_action
@@ -206,6 +209,7 @@ internal fun EyesFreePlayerContent(
     val coroutineScope = rememberCoroutineScope()
 
     var keepScreenOn by remember { mutableStateOf(true) }
+    var burnInProtection by remember { mutableStateOf(true) }
     var hapticsEnabled by remember { mutableStateOf(true) }
     var nightDimEnabled by remember { mutableStateOf(false) }
     var dimBrightness by remember { mutableFloatStateOf(0.14f) }
@@ -254,6 +258,39 @@ internal fun EyesFreePlayerContent(
             delay(if (isPlaying) 250L else 600L)
         }
     }
+
+    var burnInStep by remember { mutableIntStateOf(0) }
+    LaunchedEffect(burnInProtection) {
+        if (!burnInProtection) {
+            burnInStep = 0
+            return@LaunchedEffect
+        }
+        while (true) {
+            delay(30_000L)
+            burnInStep = (burnInStep + 1) % 8
+        }
+    }
+    val burnInShiftPx = with(density) { 5.dp.roundToPx() }
+    val targetBurnInOffset =
+        if (!burnInProtection) {
+            IntOffset.Zero
+        } else {
+            when (burnInStep) {
+                1 -> IntOffset(burnInShiftPx, 0)
+                2 -> IntOffset(burnInShiftPx, burnInShiftPx)
+                3 -> IntOffset(0, burnInShiftPx)
+                4 -> IntOffset(-burnInShiftPx, burnInShiftPx)
+                5 -> IntOffset(-burnInShiftPx, 0)
+                6 -> IntOffset(-burnInShiftPx, -burnInShiftPx)
+                7 -> IntOffset(0, -burnInShiftPx)
+                else -> IntOffset.Zero
+            }
+        }
+    val burnInOffset by animateIntOffsetAsState(
+        targetValue = targetBurnInOffset,
+        animationSpec = tween(durationMillis = 1_800),
+        label = "EyesFreeBurnInOffset",
+    )
 
     var previousSongId by remember { mutableStateOf(currentSong?.id) }
     LaunchedEffect(currentSong?.id) {
@@ -632,6 +669,7 @@ internal fun EyesFreePlayerContent(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .offset { burnInOffset }
                     .padding(systemBarsPadding)
                     .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -953,6 +991,28 @@ internal fun EyesFreePlayerContent(
                     Switch(
                         checked = keepScreenOn,
                         onCheckedChange = { keepScreenOn = it },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(Res.string.eyes_free_burn_in_protection),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = stringResource(Res.string.eyes_free_burn_in_protection_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = burnInProtection,
+                        onCheckedChange = { burnInProtection = it },
                     )
                 }
 
