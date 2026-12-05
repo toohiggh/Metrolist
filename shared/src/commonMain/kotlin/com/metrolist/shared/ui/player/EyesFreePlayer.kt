@@ -181,6 +181,7 @@ private data class EyesFreeActionHud(
     val isLikeHighlight: Boolean = false,
     val showRipple: Boolean = false,
     val showFloatingHearts: Boolean = false,
+    val showUnlikingHearts: Boolean = false,
     val slideDirection: Int = 0,
 )
 
@@ -295,6 +296,7 @@ internal fun EyesFreePlayerContent(
         isLikeHighlight: Boolean = false,
         showRipple: Boolean = false,
         showFloatingHearts: Boolean = false,
+        showUnlikingHearts: Boolean = false,
         slideDirection: Int = 0,
     ) {
         hudGeneration++
@@ -306,6 +308,7 @@ internal fun EyesFreePlayerContent(
                 isLikeHighlight = isLikeHighlight,
                 showRipple = showRipple,
                 showFloatingHearts = showFloatingHearts,
+                showUnlikingHearts = showUnlikingHearts,
                 slideDirection = slideDirection,
             )
         volumeHudVisible = false
@@ -366,12 +369,21 @@ internal fun EyesFreePlayerContent(
                 latestOnToggleLike()
                 coroutineScope.launch {
                     val label = getString(if (willLike) Res.string.eyes_free_liked else Res.string.eyes_free_unliked)
-                    showActionHud(
-                        icon = MetrolistIcons.Default.Favorite,
-                        label = label,
-                        isLikeHighlight = true,
-                        showFloatingHearts = willLike,
-                    )
+                    if (willLike) {
+                        showActionHud(
+                            icon = MetrolistIcons.Default.Favorite,
+                            label = label,
+                            isLikeHighlight = true,
+                            showFloatingHearts = true,
+                        )
+                    } else {
+                        showActionHud(
+                            icon = MetrolistIcons.Outlined.FavoriteBorder,
+                            label = label,
+                            isLikeHighlight = false,
+                            showUnlikingHearts = true,
+                        )
+                    }
                 }
             }
             EyesFreeDoubleTapAction.NIGHT_DIM -> {
@@ -710,8 +722,8 @@ internal fun EyesFreePlayerContent(
 
                 val progressFraction =
                     if (duration > 0L) (positionMs.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
-                val activeTrackColor = MaterialTheme.colorScheme.primary
-                val inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                val activeTrackColor = Color.White
+                val inactiveTrackColor = Color.White.copy(alpha = 0.28f)
                 PlaybackProgressSlider(
                     value = progressFraction,
                     valueProvider = { progressFraction },
@@ -730,7 +742,7 @@ internal fun EyesFreePlayerContent(
                             disabledActiveTrackColor = activeTrackColor,
                             disabledInactiveTrackColor = inactiveTrackColor,
                         ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(28.dp),
                 )
 
                 Spacer(Modifier.height(6.dp))
@@ -1195,26 +1207,37 @@ private fun EyesFreeActionHudContent(hud: EyesFreeActionHud) {
 
             if (hud.showFloatingHearts) {
                 val heartAlpha = (1f - heartFloat).coerceIn(0f, 1f)
-                Icon(
-                    imageVector = MetrolistIcons.Default.Favorite,
-                    contentDescription = null,
-                    tint = badgeColor,
-                    modifier =
-                        Modifier
-                            .offset { IntOffset((-48 * heartFloat).roundToInt(), (-88 * heartFloat).roundToInt()) }
-                            .size(18.dp)
-                            .alpha(heartAlpha),
-                )
-                Icon(
-                    imageVector = MetrolistIcons.Default.Favorite,
-                    contentDescription = null,
-                    tint = badgeColor,
-                    modifier =
-                        Modifier
-                            .offset { IntOffset((52 * heartFloat).roundToInt(), (-76 * heartFloat).roundToInt()) }
-                            .size(14.dp)
-                            .alpha(heartAlpha),
-                )
+                val offsets = listOf(-56 to -92, 54 to -82, -72 to -42, 68 to -36)
+                offsets.forEachIndexed { idx, (dx, dy) ->
+                    Icon(
+                        imageVector = MetrolistIcons.Default.Favorite,
+                        contentDescription = null,
+                        tint = badgeColor,
+                        modifier =
+                            Modifier
+                                .offset { IntOffset((dx * heartFloat).roundToInt(), (dy * heartFloat).roundToInt()) }
+                                .size(if (idx % 2 == 0) 18.dp else 14.dp)
+                                .alpha(heartAlpha),
+                    )
+                }
+            }
+
+            if (hud.showUnlikingHearts) {
+                val unlikeAlpha = (1f - heartFloat).coerceIn(0f, 1f)
+                val pull = 1f - heartFloat
+                val offsets = listOf(-52 to -74, 52 to -74, -64 to 24, 64 to 24)
+                offsets.forEachIndexed { idx, (dx, dy) ->
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.FavoriteBorder,
+                        contentDescription = null,
+                        tint = badgeColor,
+                        modifier =
+                            Modifier
+                                .offset { IntOffset((dx * pull).roundToInt(), (dy * pull).roundToInt()) }
+                                .size(if (idx % 2 == 0) 16.dp else 13.dp)
+                                .alpha(unlikeAlpha),
+                    )
+                }
             }
 
             Box(
