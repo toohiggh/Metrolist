@@ -31,6 +31,7 @@ import com.materialkolor.dynamiccolor.ColorSpec
 import com.materialkolor.hct.Hct
 import com.materialkolor.material3.dynamicColorScheme
 import com.materialkolor.score.Score
+import com.metrolist.shared.settings.SeasonalTheme
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.ThemePaletteStyle
 import com.metrolist.shared.ui.haptics.MetrolistHapticsProvider
@@ -43,6 +44,7 @@ import kotlinx.coroutines.withContext
 val DefaultThemeColor = Color(0xFF6750A4)
 
 val LocalPlayerDarkThemeColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
+val LocalSeasonalTheme = staticCompositionLocalOf { SeasonalTheme.NONE }
 
 // Official material-color-utilities Score fallback (Google Blue), used when the artwork has no usable colour.
 val ArtworkFallbackSeedColor = Color(0xFF4285F4)
@@ -110,7 +112,10 @@ fun MetrolistTheme(
     val motionScheme = remember { MotionScheme.expressive() }
     val animatedColorScheme = animateColorScheme(colorScheme, motionScheme)
 
-    CompositionLocalProvider(LocalPlayerDarkThemeColorScheme provides darkPlayerColorScheme) {
+    CompositionLocalProvider(
+        LocalPlayerDarkThemeColorScheme provides darkPlayerColorScheme,
+        LocalSeasonalTheme provides Settings.shared.seasonalTheme,
+    ) {
         IosAppearanceProvider {
             MaterialExpressiveTheme(
                 colorScheme = animatedColorScheme,
